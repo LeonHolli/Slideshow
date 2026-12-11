@@ -1,56 +1,53 @@
 # Slideshow
-Als Container in Docker stellt er eine Weboberfläche zur verfügung Auf der man .zip Datein mit Bildern Hochladen kann.
-Diese werden in der History gespeichert und können als Diashow abgespielt werden.
 
-# Funktionen
-<img width="1916" height="400" alt="Menü" src="https://github.com/user-attachments/assets/af823916-75f5-431b-a3b2-e8d06af9d7fc" />
+Diashow für einen kleinen Bildschirm am Raspberry Pi, gesteuert vom PC oder Handy.
 
-- Ganz Links die Möglichkeit .zip Datein hochzuladen.
-- Hochgeladene .zip Datein werden als Eine Show gespeichert und können umbenannt werden.
-  Durch das Klicken auf die Show in Blau, wird die Diashow gestartet.
-- Einstellen der Zeit pro Bild.
-- Ganz Rechts ist es möglich Kasa Smart Plugs anzusteuern.
-  Gibt man die IP Adresse eines Eingerichteten Smart Plugs ein wird dieser
-  in der Angegebenen Offline Zeit ausgeschaltet und automatisch wieder eingeschaltet.
+- **Bedienseite** `http://NAS:9080/`: Shows hochladen (ZIP, Fotos, Videos), umbenennen, löschen, Bilder drehen und auswählen, was der Pi zeigt.
+- **Anzeige** `http://NAS:9080/anzeige`: läuft im Vollbild auf dem Pi und folgt der Auswahl nach etwa zwei Sekunden.
+- **Rotation:** zwei oder mehr Shows auswählen, dann läuft jeden Tag eine andere, der Reihe nach.
+- Videos laufen ohne Ton und immer ganz durch.
 
+Es gibt **keine Anmeldung**. Die Seite gehört nur ins Heimnetz.
 
-# Deploy Container
-Bei Portainer als git Repo:
-- Local container -> Stacks -> Add stack
-- Repository auswählen
-- Bei URL: https://github.com/LeonHolli/Slideshow.git
-- Deploy Stack
-- *ERSETZE DIE SERVERADRESSE*
-- Website ist nun erreichbar unter http://[SERVERADRESSE]:9080
+## Aufbau
 
-# Einrichten eines PI als Diashow Bildschirm
-- Raspberry mit Desktop OS
-- Chromium installieren (falls nicht vorhanden)
-  ```
-  sudo apt update
-  sudo apt install -y chromium-browser
-  ```
-- Autostart-Ordner anlegen
-  ```
-  mkdir -p ~/.config/autostart
-  nano ~/.config/autostart/kiosk.desktop
-  ```
-- In die geöffnete Datei (*ERSETZE DIE SERVERADRESSE*):
-  ```
-  [Desktop Entry]
-  Type=Application
-  Name=TouchGUI
-  Exec=chromium-browser --noerrdialogs --kiosk http://[SERVERADRESSE]:9080/ --incognito --disable-restore-session-state
-  StartupNotify=false
-  ```
-- Falls Autologin nicht aktiv:
-  ```
-  sudo raspi-config
-  ```
-  - 1 System Options -> S5 Boot / Auto Login
-  - Console und Desktop Autonlogin auf Yes
-  - Beende raspi-config und Neustart
-  ```
-  sudo reboot
-  ```
-  - Automatische Login und start in Vollbild Chromium
+| Datei | Aufgabe |
+|---|---|
+| `app/main.py` | Seiten und Schnittstelle |
+| `app/medien.py` | Hochladen, Entpacken, Umrechnen auf 1280×720, Übernahme alter Ordner |
+| `app/speicher.py` | Datenbank und Ordner |
+| `app/rotation.py` | Show des Tages |
+| `app/static/` | `index.html` (Bedienung), `anzeige.html` (Pi) |
+
+Originale liegen im Speicher `slideshow_uploads` und werden nie verändert. Datenbank und umgerechnete Fassungen liegen in `slideshow_config`.
+
+## Entwickeln
+
+Braucht Python und ffmpeg.
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m uvicorn app.main:app --port 8090
+```
+
+## Ausrollen
+
+```
+docker build -t slideshow:latest .
+docker compose up -d
+```
+
+Wer Version 1 benutzt hat: Die Ordner aus `slideshow_uploads` werden beim ersten Start übernommen. Zeitsteuerung und Steckdose gibt es in Version 2 nicht mehr.
+
+## Pi einrichten
+
+Raspberry Pi OS mit Desktop, Chromium und automatischer Anmeldung. In `~/.config/autostart/kiosk.desktop`:
+
+```
+[Desktop Entry]
+Type=Application
+Name=Slideshow
+Exec=chromium-browser --noerrdialogs --kiosk http://NAS:9080/anzeige --incognito --disable-restore-session-state
+```

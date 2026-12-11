@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="de" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Slideshow – Anzeige</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #000; overflow: hidden; cursor: none; touch-action: none; user-select: none; }
+  body > * { pointer-events: none; }
+  .lage { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
+  .lage.da { opacity: 1; }
+  .lage > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .lage > .grund { object-fit: cover; }
+  #hinweis { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px;
+    color: #a5a6ad; font: 26px/1.4 system-ui, sans-serif; }
+  #hinweis:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="hinweis"></div>
+<script>
+const FRAGE_ALLE = 2000;
+const hinweis = document.getElementById('hinweis');
+const warte = ms => new Promise(r => setTimeout(r, ms));
+let stand = null, lauf = 0, vorn = null;
+
+async function hole(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+// Laedt ein Bild oder Video fertig vor, bevor es gezeigt wird. Haengt der Server, wird es uebersprungen.
+function lade(m) {
+  const lage = document.createElement('div'), grund = new Image();
+  lage.className = 'lage';
+  grund.className = 'grund'; grund.src = m.grund;
+  const ding = m.typ === 'video' ? document.createElement('video') : new Image();
+  const bereit = new Promise((ja, nein) => {
+    setTimeout(nein, 20000, new Error('zu langsam'));
+    ding.onerror = nein;
+    if (m.typ === 'video') { ding.muted = true; ding.playsInline = true; ding.preload = 'auto'; ding.oncanplay = ja; }
+    else ding.onload = () => ding.decode().then(ja, nein);
+  }).then(() => ({ lage, ding, typ: m.typ }));
+  bereit.catch(() => {});  // Fehler wird erst beim Zeigen behandelt
+  ding.src = m.url;
+  lage.append(grund, ding);
+  return bereit;
+}
+
+function zeige(lage) {
+  const alt = vorn;
+  document.body.append(lage);
+  lage.offsetWidth;  // sonst blendet der Browser nicht ein
+  lage.classList.add('da');
+  vorn = lage;
+  if (alt) setTimeout(() => entferne(alt), 1000);
+}
+
+function entferne(lage) {
+  const v = lage.querySelector('video');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }  // gibt den Speicher am Pi frei
+  lage.remove();
+}
+
+async function spieleVideo(video, gilt) {
+  await video.play();
+  let zuletzt = -1, still = 0;
+  while (gilt() && !video.ended && !video.error && still < 20) {  // 10 s ohne Fortschritt: weiter
+    await warte(500);
+    still = video.currentTime === zuletzt ? still + 1 : 0;
+    zuletzt = video.currentTime;
+  }
+}
+
+async function wartePause(gilt) {
+  const von = Date.now();
+  while (gilt() && Date.now() - von < stand.intervall * 1000) await warte(200);
+}
+
+async function spiele(show) {
+  const ich = ++lauf, gilt = () => ich === lauf;
+  let liste = [];
+  while (gilt()) {
+    try { liste = await hole('/api/anzeige/' + show); } catch { /* NAS kurz weg: mit der alten Liste weiter */ }
+    if (!gilt()) return;
+    if (!liste.length) {
+      if (vorn) { entferne(vorn); vorn = null; }
+      hinweis.textContent = 'Diese Show hat noch keine fertigen Bilder.';
+      await warte(3000);
+      continue;
+    }
+    let naechstes = lade(liste[0]), gezeigt = 0;
+    for (let i = 0; i < liste.length && gilt(); i++) {
+      const dieses = naechstes;
+      if (i + 1 < liste.length) naechstes = lade(liste[i + 1]);
+      try {
+        const { lage, ding, typ } = await dieses;
+        if (!gilt()) return;
+        hinweis.textContent = '';
+        zeige(lage);
+        gezeigt++;
+        if (typ === 'video') await spieleVideo(ding, gilt); else await wartePause(gilt);
+      } catch (f) { console.warn('Übersprungen:', liste[i].url, f); }
+    }
+    if (!gezeigt) await warte(3000);
+  }
+}
+
+async function frage() {
+  try {
+    const neu = await hole('/api/anzeige');
+    if (stand && neu.version !== stand.version) return location.reload();
+    const wechsel = !stand || neu.show !== stand.show || neu.gemischt !== stand.gemischt;
+    stand = neu;
+    if (wechsel && neu.show !== null) spiele(neu.show);
+    if (wechsel && neu.show === null) {
+      lauf++;
+      if (vorn) { entferne(vorn); vorn = null; }
+      hinweis.textContent = 'Keine Show ausgewählt';
+    }
+  } catch { if (!vorn) hinweis.textContent = 'Warte auf das NAS …'; }
+  setTimeout(frage, FRAGE_ALLE);
+}
+addEventListener('contextmenu', e => e.preventDefault());
+frage();
+</script>
+</body>
+</html>

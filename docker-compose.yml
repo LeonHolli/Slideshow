@@ -1,14 +1,17 @@
+# Das Abbild vorher bauen: docker build -t slideshow:latest .
 services:
   slideshow:
-    build: .
+    image: slideshow:latest
     container_name: slideshow
+    restart: unless-stopped
     environment:
       - TZ=Europe/Berlin
     ports:
       - "9080:5000"
     volumes:
-      - slideshow_uploads:/app/uploads      # Persistente Uploads
-      - slideshow_config:/app/config        # Persistente Konfig / Dateien
+      # Gleiche Speicher wie in Version 1: hier liegen alle Bilder
+      - slideshow_uploads:/data/uploads
+      - slideshow_config:/data/config
 
 volumes:
   slideshow_uploads:

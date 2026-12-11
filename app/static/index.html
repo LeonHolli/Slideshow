@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0f12">
+<title>Slideshow</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23f4f1ea'/><path d='M12 9l11 7-11 7z' fill='%230e0f12'/></svg>">
+<link rel="stylesheet" href="/static/stil.css">
+</head>
+<body>
+<header class="buehne">
+  <img id="held" alt="" hidden>
+  <button class="knopf leise oben" id="neu">+ Neue Show</button>
+  <div class="text">
+    <p id="lage"></p>
+    <h1 id="titel">&nbsp;</h1>
+    <p class="z" id="info"></p>
+    <label class="z">Zeit pro Bild <input id="intervall" type="number" min="2" max="3600" inputmode="numeric"> Sekunden</label>
+  </div>
+</header>
+
+<main id="shows" class="kacheln" aria-label="Alle Shows"></main>
+
+<div id="leiste" role="region" aria-label="Auswahl" hidden>
+  <span id="leiste-text"></span>
+  <button class="knopf leise" id="abbrechen">Abbrechen</button>
+  <button class="knopf" id="los"></button>
+</div>
+
+<dialog id="laden" aria-labelledby="laden-titel">
+  <form method="dialog">
+    <h2 id="laden-titel">Neue Show</h2>
+    <label class="feld" id="name-feld">Name <input id="name" maxlength="120" autocomplete="off"></label>
+    <label class="ablage"><input id="dateien" type="file" multiple accept=".zip,image/*,video/*,.heic,.mkv,.avi,.mts">
+      <strong id="dateien-text">ZIP, Fotos oder Videos auswählen</strong><span class="z">oder einfach hierher ziehen</span></label>
+    <div id="fortschritt" hidden><progress max="1" value="0"></progress><p class="z" id="fortschritt-text" aria-live="polite"></p></div>
+    <p class="fehler" id="laden-fehler" role="alert"></p>
+    <div class="reihe"><button class="knopf leise" type="button" id="laden-zu">Abbrechen</button>
+      <button class="knopf" type="button" id="laden-los">Hochladen</button></div>
+  </form>
+</dialog>
+
+<dialog id="show" class="gross" aria-labelledby="show-name">
+  <div class="kopf">
+    <input id="show-name" maxlength="120" aria-label="Name der Show" autocomplete="off">
+    <button class="knopf leise" id="show-zu">Schließen</button>
+  </div>
+  <div class="reihe links">
+    <label class="schalter"><input type="checkbox" id="gemischt"> Gemischte Reihenfolge</label>
+    <button class="knopf leise" id="dazu">Bilder hinzufügen</button>
+    <button class="knopf gefahr" id="weg">Show löschen</button>
+  </div>
+  <p class="z" id="show-info"></p>
+  <div id="bilder" class="bilder"></div>
+</dialog>
+
+<dialog id="sicher" aria-labelledby="sicher-titel">
+  <h2 id="sicher-titel"></h2>
+  <p>Alle Bilder und Videos dieser Show werden vom NAS gelöscht, auch die Originale. Das lässt sich nicht rückgängig machen.</p>
+  <p class="fehler" id="sicher-fehler" role="alert"></p>
+  <div class="reihe"><button class="knopf leise" id="sicher-nein">Behalten</button><button class="knopf gefahr" id="sicher-ja">Endgültig löschen</button></div>
+</dialog>
+
+<div id="meldung" role="status" hidden></div>
+<script src="/static/bedienen.js"></script>
+</body>
+</html>

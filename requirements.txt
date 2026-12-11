@@ -1,2 +1,4 @@
-flask
-python-kasa
+fastapi==0.115.*
+uvicorn==0.32.*
+pillow==12.*
+pillow-heif==1.*

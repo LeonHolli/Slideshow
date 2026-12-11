@@ -1,0 +1,15 @@
+entwuerfe/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+daten/
+archiv/
+*.tar.gz
+# nur lokal: enthalten Adressen und Pfade aus dem Heimnetz
+ausrollen.ps1
+bauen.ps1
+*TOKEN*
+*.env
+*.db
+*.zip
